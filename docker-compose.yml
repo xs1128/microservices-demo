@@ -1,0 +1,31 @@
+# docker-compose.yml
+# This is the "platform" for our two microservices.
+# In real life this would be Kubernetes manifests, ECS task definitions,
+# Nomad jobs, etc. — but the ideas are the same:
+#   - Each service is its own container
+#   - They share a network so they can find each other by name
+#   - Each can be deployed, scaled, and restarted INDEPENDENTLY
+
+services:
+  users-service:
+    build: ./users-service
+    ports:
+      - "8001:8000"   # expose to the host on 8001
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 2s
+      retries: 3
+
+  orders-service:
+    build: ./orders-service
+    ports:
+      - "8002:8000"   # expose to the host on 8002
+    environment:
+      # Note: "users-service" here is the DNS name docker-compose gives the
+      # other container. Inside the docker network they talk on port 8000;
+      # the 8001:8000 mapping above is only for us, the host.
+      USERS_SERVICE_URL: http://users-service:8000
+    depends_on:
+      users-service:
+        condition: service_healthy
